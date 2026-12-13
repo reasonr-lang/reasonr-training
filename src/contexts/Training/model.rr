@@ -98,10 +98,10 @@ actor Trainee
 
   index byTeamName(team, name)
 
-  ## Join the training: a person's first lesson, or a manager adds them
+  ## Join the training: a manager adds them, or the lessons' runner at the first lesson
   @title("Join the training")
   @mcp("Adds a person to the training with their team (their base, their role)")
-  command(self, trainingAdmin) Join(traineeName string, teamName string)
+  command(self, trainingAdmin, trainer) Join(traineeName string, teamName string)
     if traineeName.trim() == ""
       nameRequired()
       return
