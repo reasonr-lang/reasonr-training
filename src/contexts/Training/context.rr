@@ -1,0 +1,5 @@
+# contexts/Training
+# The training of a product's people (plan 0045 of reasonr-compiler): the
+# courses of its lessons, the trainees, each attempt at a lesson or an
+# exam and the lessons a trainee passed. The lessons' runner (reasonrd test
+# --driver manual --lessons) records the attempts as the role trainer.

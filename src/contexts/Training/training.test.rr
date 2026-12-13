@@ -1,0 +1,99 @@
+# contexts/Training/training.test.rr
+# The runner publishes the courses and records the attempts (role
+# trainer); a trainee sees their own progress, a manager the team's.
+
+let dispatcher = Course.Id("Dispatcher")
+let ann = new Trainee.Id
+let bob = new Trainee.Id
+let a1 = new Attempt.Id
+let a2 = new Attempt.Id
+let a3 = new Attempt.Id
+
+test "A manager sees a published course: its role and its lessons in order"
+  given
+    [dispatcher].Publish(forRoleName: "dispatcher", titles: ["Taking an order by phone", "Assigning a car"]).as(trainer)
+  when
+    Course.Courses().as(trainingAdmin)
+  then
+    contains(courseId: dispatcher, name: "Dispatcher", forRole: "dispatcher", lessonCount: 2)
+    Course.Lessons(courseId: dispatcher).as(trainingAdmin).matches(
+      lessons: ["Taking an order by phone", "Assigning a car"],
+    )
+
+test "A course needs lessons"
+  when
+    [dispatcher].Publish(forRoleName: "dispatcher", titles: []).as(trainingAdmin)
+  then
+    error(noLessons())
+
+test "A trainee passes a lesson after a failed attempt: it counts once"
+  given
+    [ann].Join(traineeName: "Ann Lee", teamName: "North Lamar").as(ann)
+    [a1].Record(
+      who: ann,
+      courseName: "Dispatcher",
+      lessonTitle: "Taking an order by phone",
+      isExam: false,
+      hasPassed: false,
+      mistakeCount: 2,
+    ).as(trainer)
+    [a2].Record(
+      who: ann,
+      courseName: "Dispatcher",
+      lessonTitle: "Taking an order by phone",
+      isExam: false,
+      hasPassed: true,
+      mistakeCount: 0,
+    ).as(trainer)
+    [a3].Record(
+      who: ann,
+      courseName: "Dispatcher",
+      lessonTitle: "Taking an order by phone",
+      isExam: true,
+      hasPassed: true,
+      mistakeCount: 0,
+    ).as(trainer)
+  when
+    Trainee.Mine().as(ann)
+  then
+    matches(name: "Ann Lee", passedCount: 1, passed: ["Taking an order by phone"])
+    Attempt.MyAttempts().as(ann).contains(attemptId: a1, passed: false, mistakes: 2)
+    Attempt.MyAttempts().as(ann).contains(attemptId: a3, exam: true)
+
+test "A manager sees the team: who passed how many lessons"
+  given
+    [ann].Join(traineeName: "Ann Lee", teamName: "North Lamar").as(ann)
+    [bob].Join(traineeName: "Bob Kim", teamName: "North Lamar").as(trainingAdmin)
+    [a1].Record(
+      who: ann,
+      courseName: "Dispatcher",
+      lessonTitle: "Taking an order by phone",
+      isExam: false,
+      hasPassed: true,
+      mistakeCount: 0,
+    ).as(trainer)
+  when
+    Trainee.Team(ofTeam: "North Lamar").as(trainingAdmin)
+  then
+    contains(traineeId: ann, passedCount: 1)
+    contains(traineeId: bob, passedCount: 0)
+    Trainee.Card(traineeId: ann).as(trainingAdmin).matches(team: "North Lamar", passedCount: 1)
+    Attempt.Attempts(traineeId: ann).as(trainingAdmin).contains(attemptId: a1, passed: true)
+
+test "A trainee needs a name"
+  when
+    [ann].Join(traineeName: " ", teamName: "North Lamar").as(ann)
+  then
+    error(nameRequired())
+
+test "An unknown course or trainee is not found"
+  when
+    Course.Lessons(courseId: dispatcher).as(trainingAdmin)
+  then
+    error(notFound())
+
+test "An unknown trainee's card is not found"
+  when
+    Trainee.Card(traineeId: bob).as(trainingAdmin)
+  then
+    error(noTrainee())

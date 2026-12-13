@@ -1,0 +1,10 @@
+# apps/Training/app.rr
+# The module's own app: a trainee's training, a manager's team and the
+# courses. A product puts these screens in its own apps instead.
+
+@title("Training") @language(en)
+app(Trainee, trainingAdmin) Training
+  Menu
+    MyTraining
+    TeamTraining
+    Courses

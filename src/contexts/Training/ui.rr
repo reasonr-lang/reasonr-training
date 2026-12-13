@@ -1,0 +1,62 @@
+# contexts/Training/ui.rr
+
+## My lessons passed and my attempts
+@title("My training")
+screen MyTraining
+  Card(Trainee.Mine)
+    name
+    team
+    passedCount
+    passed
+  Table(Attempt.MyAttempts)
+    Columns
+      at
+      course
+      lesson
+      exam
+      passed
+      mistakes
+
+## Who is ready: each trainee's lessons passed
+@title("The team's training")
+screen TeamTraining
+  Table(Trainee.Team, onOpen: TraineeTraining)
+    Filters
+      ofTeam
+    Columns
+      name
+      team
+      passedCount
+      lastAt
+
+@title("Trainee")
+screen TraineeTraining(traineeId Trainee.Id)
+  Card(Trainee.Card)
+    name
+    team
+    passedCount
+    passed
+  Table(Attempt.Attempts)
+    Columns
+      at
+      course
+      lesson
+      exam
+      passed
+      mistakes
+
+## The product's courses
+@title("Courses")
+screen Courses
+  Table(Course.Courses, onOpen: CourseLessonsScreen)
+    Columns
+      name
+      forRole
+      lessonCount
+
+@title("Course")
+screen CourseLessonsScreen(courseId Course.Id)
+  Card(Course.Lessons)
+    name
+    forRole
+    lessons

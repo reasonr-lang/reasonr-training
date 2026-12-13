@@ -1,0 +1,6 @@
+# A ReasonR module: training (plan 0045 of reasonr-compiler, T1). Bounded
+# context Training keeps a product's courses, its trainees and their
+# attempts at the lessons and the exams; a product embeds it and makes its
+# people trainees through an ACL: actor Trainee = Training.Trainee.
+module: github.com/tycheg/reasonr-training
+src: src

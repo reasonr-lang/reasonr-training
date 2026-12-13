@@ -1,0 +1,254 @@
+# contexts/Training/model.rr
+
+## Who manages the training: sees every trainee's progress
+role trainingAdmin
+
+## The lessons' runner: publishes the courses, records each attempt
+role trainer
+
+value CourseRow
+  courseId Course.Id
+  name string
+  forRole string
+  lessonCount int
+
+value CourseLessons
+  name string
+  forRole string
+  lessons list<string>
+
+value TraineeRow
+  traineeId Trainee.Id
+  name string
+  team string
+  passedCount int
+  lastAt timestamp?
+
+value TraineeCard
+  name string
+  team string
+  passed set<string>
+  passedCount int
+
+value AttemptRow
+  attemptId Attempt.Id
+  course string
+  lesson string
+  exam bool
+  passed bool
+  mistakes int
+  at timestamp
+
+## A course: a role's lessons in order, as the product's model declares
+## them (course "Name" (role)); the runner publishes it, a new version of
+## the model publishes it again
+aggregate Course
+  id string
+  name string
+  forRole string
+  lessons list<string>
+
+  ## Publish a course of the product's model: its role and its lessons
+  @mcp(hidden)
+  command(trainer, trainingAdmin) Publish(forRoleName string, titles list<string>)
+    if titles.isEmpty
+      noLessons()
+      return
+    published(courseName: string(id), courseRole: forRoleName, titles: titles)
+
+  @title("Published with {titles}")
+  event published(courseName string, courseRole string, titles list<string>)
+    name = courseName
+    forRole = courseRole
+    lessons = titles
+
+  @title("A course has lessons")
+  error noLessons
+  @title("No such course")
+  error notFound
+
+  index byName(name)
+
+  ## The courses
+  @mcp("The product's courses: their roles and how many lessons each has")
+  query Courses(pageReq PageRequest) page<CourseRow>
+    return [Course]
+      .sort(name)
+      .page(pageReq)
+      .select(CourseRow(courseId: id, name: name, forRole: forRole, lessonCount: lessons.count))
+
+  ## A course's lessons in order
+  @mcp("A course's lessons in order")
+  query Lessons(courseId Course.Id) CourseLessons
+    let c = [courseId]
+    if c == none
+      notFound()
+      return
+    return CourseLessons(name: c.name, forRole: c.forRole, lessons: c.lessons)
+
+## A trainee: a person of the product who takes the lessons. The product's
+## ACL makes its people trainees with their own ids.
+actor Trainee
+  id uuid
+  name string
+  team string
+  joinedAt timestamp
+  passed set<string>
+  lastAt timestamp?
+
+  index byTeamName(team, name)
+
+  ## Join the training: a person's first lesson, or a manager adds them
+  @title("Join the training")
+  @mcp("Adds a person to the training with their team (their base, their role)")
+  command(self, trainingAdmin) Join(traineeName string, teamName string)
+    if traineeName.trim() == ""
+      nameRequired()
+      return
+    joined(named: traineeName.trim(), inTeam: teamName.trim(), at: now)
+
+  ## A lesson passed: the attempt tells the trainee
+  command passedLesson(title string, at timestamp)
+    if title in passed
+      progressed(at: at)
+      return
+    passedOne(title: title, at: at)
+
+  command attempted(at timestamp)
+    progressed(at: at)
+
+  @title("Joined {inTeam}")
+  event joined(named string, inTeam string, at timestamp)
+    name = named
+    team = inTeam
+    joinedAt = at
+
+  @title("Passed {title}")
+  event passedOne(title string, at timestamp)
+    passed = passed.with(title)
+    lastAt = at
+
+  event progressed(at timestamp)
+    lastAt = at
+
+  @title("Enter the trainee's name")
+  error nameRequired
+  @title("No such trainee")
+  error noTrainee
+
+  ## The team's progress: each trainee's lessons passed, the least first
+  @mcp("The trainees of a team and how many lessons each passed")
+  query(trainingAdmin) Team(ofTeam string?, pageReq PageRequest) page<TraineeRow>
+    return [Trainee]
+      .where(team == ofTeam?)
+      .sort(team, name)
+      .page(pageReq)
+      .select(TraineeRow(traineeId: id, name: name, team: team, passedCount: passed.count, lastAt: lastAt))
+
+  ## A trainee's lessons passed
+  @mcp("A trainee's team and the lessons they passed")
+  query(trainingAdmin, Trainee) Card(traineeId Trainee.Id) TraineeCard
+    let t = [traineeId]
+    if t == none
+      noTrainee()
+      return
+    return TraineeCard(name: t.name, team: t.team, passed: t.passed, passedCount: t.passed.count)
+
+  ## My team and the lessons I passed
+  @mcp("The caller's team and the lessons they passed")
+  query(Trainee) Mine() TraineeCard
+    let t = [me]
+    if t == none
+      noTrainee()
+      return
+    return TraineeCard(name: t.name, team: t.team, passed: t.passed, passedCount: t.passed.count)
+
+## An attempt at a lesson or an exam: the runner records how it went
+aggregate Attempt
+  id uuid
+  trainee Trainee.Id?
+  course string
+  lesson string
+  exam bool
+  passed bool
+  mistakes int
+  recordedAt timestamp
+
+  index byTraineeAt(trainee, desc(recordedAt))
+
+  ## Record an attempt the runner saw end
+  @create
+  @mcp(hidden)
+  command(trainer) Record(
+    who Trainee.Id,
+    courseName string,
+    lessonTitle string,
+    isExam bool,
+    hasPassed bool,
+    mistakeCount int,
+  )
+    if ![who]
+      noTrainee()
+      return
+    recorded(
+      by: who,
+      inCourse: courseName,
+      title: lessonTitle,
+      examAttempt: isExam,
+      ok: hasPassed,
+      wrong: mistakeCount,
+      when: now,
+    )
+    if hasPassed
+      [who].passedLesson(title: lessonTitle, at: now)
+    else
+      [who].attempted(at: now)
+
+  @title("{title}: passed {ok}")
+  event recorded(by Trainee.Id, inCourse string, title string, examAttempt bool, ok bool, wrong int, when timestamp)
+    trainee = by
+    course = inCourse
+    lesson = title
+    exam = examAttempt
+    passed = ok
+    mistakes = wrong
+    recordedAt = when
+
+  # The runner joins the trainee before it records an attempt.
+  @invariant
+  @title("No such trainee")
+  error noTrainee
+
+  ## A trainee's attempts, newest first
+  @mcp("A trainee's attempts at the lessons and the exams, newest first")
+  query(trainingAdmin) Attempts(traineeId Trainee.Id, pageReq PageRequest) page<AttemptRow>
+    return [Attempt]
+      .where(trainee == traineeId)
+      .sort(desc(recordedAt))
+      .page(pageReq)
+      .select(AttemptRow(
+        attemptId: id,
+        course: course,
+        lesson: lesson,
+        exam: exam,
+        passed: passed,
+        mistakes: mistakes,
+        at: recordedAt,
+      ))
+
+  ## My attempts, newest first
+  @mcp("The caller's own attempts at the lessons and the exams, newest first")
+  query(Trainee) MyAttempts(pageReq PageRequest) page<AttemptRow>
+    return [Attempt]
+      .where(trainee == me)
+      .sort(desc(recordedAt))
+      .page(pageReq)
+      .select(AttemptRow(
+        attemptId: id,
+        course: course,
+        lesson: lesson,
+        exam: exam,
+        passed: passed,
+        mistakes: mistakes,
+        at: recordedAt,
+      ))
