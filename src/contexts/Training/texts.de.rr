@@ -1,0 +1,9 @@
+# contexts/Training/texts.de.rr
+# The German texts of the module's screens (RFC §22.11).
+
+texts de
+  Training.MyTraining "Meine Schulung"
+  Training.TeamTraining "Schulung des Teams"
+  Training.TraineeTraining "Teilnehmer"
+  Training.Courses "Kurse"
+  Training.CourseLessonsScreen "Kurs"
