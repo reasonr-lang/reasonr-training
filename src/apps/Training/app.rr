@@ -6,5 +6,6 @@
 app(Trainee, trainingAdmin) Training
   Menu
     MyTraining
+    Exams
     TeamTraining
     Courses

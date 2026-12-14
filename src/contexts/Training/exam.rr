@@ -1,0 +1,221 @@
+# contexts/Training/exam.rr
+# A course's exam (plan 0045 of reasonr-compiler, T2): the practical part
+# is the course's lessons taken without their hints and against the clock
+# (reasonrd test --driver manual --lessons --exam, which records them as
+# exam attempts); the questions the model makes (reasonr training
+# questions) are this part, answered in the app.
+
+value ExamQuestion
+  text string
+  choices list<string>
+  answer int
+  from string
+
+value QuestionView
+  number int
+  text string
+  choices list<string>
+
+value ExamView
+  course string
+  passMark int
+  questions list<QuestionView>
+
+value ExamKey
+  answers list<int>
+  passMark int
+
+value ExamRow
+  examId Exam.Id
+  course string
+  questionCount int
+  passMark int
+
+value SittingRow
+  sittingId Sitting.Id
+  course string
+  total int
+  right int
+  finished bool
+  passed bool
+  startedAt timestamp
+
+value SittingView
+  sittingId Sitting.Id
+  course string
+  answered int
+  total int
+  right int
+  finished bool
+  passed bool
+
+## A course's exam: the questions the model makes and the share of right
+## answers that passes, in percent; the runner publishes it with the course
+aggregate Exam
+  id string
+  questions list<ExamQuestion>
+  passMark int
+
+  index byId(id)
+
+  ## Publish a course's exam questions
+  @mcp(hidden)
+  command(trainer, trainingAdmin) Publish(items list<ExamQuestion>, mark int)
+    if items.isEmpty
+      noQuestions()
+      return
+    if mark < 1 || mark > 100
+      badMark()
+      return
+    published(items: items, mark: mark)
+
+  @title("Published with {mark}% to pass")
+  event published(items list<ExamQuestion>, mark int)
+    questions = items
+    passMark = mark
+
+  @title("An exam has questions")
+  error noQuestions
+  @title("The share to pass is from 1 to 100 percent")
+  error badMark
+  @title("No such exam")
+  error noExam
+
+  ## An exam's questions to answer, without their answers
+  @mcp("A course exam's questions, numbered, without their answers")
+  query(Trainee, trainingAdmin) Questions(examId Exam.Id) ExamView
+    let e = [examId]
+    if e == none
+      noExam()
+      return
+    let views list<QuestionView> = []
+    let n = 0
+    for q in e.questions
+      n = n + 1
+      views = views.with(QuestionView(number: n, text: q.text, choices: q.choices))
+    return ExamView(course: string(examId), passMark: e.passMark, questions: views)
+
+  ## The courses' exams
+  @mcp("The courses' exams: how many questions and the share to pass")
+  query(Trainee, trainingAdmin) Exams(pageReq PageRequest) page<ExamRow>
+    return [Exam]
+      .sort(id)
+      .page(pageReq)
+      .select(ExamRow(examId: id, course: string(id), questionCount: questions.count, passMark: passMark))
+
+  # The answer key, which a sitting keeps when it starts.
+  @mcp(hidden)
+  query Key(examId Exam.Id) ExamKey
+    let e = [examId]
+    if e == none
+      noExam()
+      return
+    let key list<int> = []
+    for q in e.questions
+      key = key.with(q.answer)
+    return ExamKey(answers: key, passMark: e.passMark)
+
+## A trainee's sitting of an exam's questions: answered one by one, graded
+## when finished
+aggregate Sitting
+  id uuid
+  trainee Trainee.Id?
+  course string
+  key list<int>
+  passMark int
+  answers map<int, int>
+  total int
+  right int
+  finished bool
+  passed bool
+  startedAt timestamp
+
+  index byTraineeAt(trainee, desc(startedAt))
+
+  ## Start an exam's questions
+  @create
+  @mcp("Starts the caller's sitting of a course exam's questions")
+  command(Trainee) Start(examName Exam.Id)
+    prepare
+      let k ExamKey = Exam.Key(examId: examName)
+    started(by: me, of: string(examName), answerKey: k.answers, mark: k.passMark, at: now)
+
+  ## Answer a question by its number with the choice's number, from 1
+  @mcp("Answers a question of the caller's sitting: the question's number and the choice's, from 1")
+  command(trainee) Answer(number int, choice int)
+    if finished
+      alreadyFinished()
+      return
+    if number < 1 || number > total
+      noQuestion()
+      return
+    answered(number: number, choice: choice)
+
+  ## Finish: the answers are graded, and a pass counts for the trainee
+  @mcp("Finishes the caller's sitting: its answers are graded")
+  command(trainee) Finish()
+    if finished
+      alreadyFinished()
+      return
+    let good = 0
+    let n = 0
+    for want in key
+      n = n + 1
+      if answers.get(n) == want + 1
+        good = good + 1
+    let ok = total > 0 && good * 100 >= passMark * total
+    graded(correct: good, pass: ok)
+    if ok
+      [trainee]?.passedExam(title: course, at: now)
+
+  @title("Started the exam of {of}")
+  event started(by Trainee.Id, of string, answerKey list<int>, mark int, at timestamp)
+    trainee = by
+    course = of
+    key = answerKey
+    passMark = mark
+    total = answerKey.count
+    startedAt = at
+
+  @title("Question {number}: choice {choice}")
+  event answered(number int, choice int)
+    answers = answers.put(number, choice)
+
+  @title("{correct} right, passed {pass}")
+  event graded(correct int, pass bool)
+    right = correct
+    passed = pass
+    finished = true
+
+  @title("The sitting is finished")
+  error alreadyFinished
+  @title("No such question")
+  error noQuestion
+  @title("No such sitting")
+  error noSitting
+
+  ## My sitting's answers and grade
+  @mcp("The caller's sitting of an exam: how many answered, and its grade once finished")
+  query(Trainee) Mine(sittingId Sitting.Id) SittingView
+    let s = [sittingId]
+    if s == none || s.trainee != me
+      noSitting()
+      return
+    return SittingView(
+      sittingId: sittingId,
+      course: s.course,
+      answered: s.answers.count,
+      total: s.total,
+      right: s.right,
+      finished: s.finished,
+      passed: s.passed,
+    )
+
+  ## My sittings, newest first
+  @mcp("The caller's sittings of the exams, newest first")
+  query(Trainee) MySittings(pageReq PageRequest) page<SittingRow>
+    return [Sitting]
+      .where(trainee == me)
+      .sort(desc(startedAt))
+      .page(pageReq)
+      .select(SittingRow(sittingId: id, course: course, total: total, right: right, finished: finished, passed: passed, startedAt: startedAt))
