@@ -22,6 +22,7 @@ value TraineeRow
   name string
   team string
   passedCount int
+  examCount int
   lastAt timestamp?
 
 value TraineeCard
@@ -29,6 +30,7 @@ value TraineeCard
   team string
   passed set<string>
   passedCount int
+  exams set<string>
 
 value AttemptRow
   attemptId Attempt.Id
@@ -94,6 +96,7 @@ actor Trainee
   team string
   joinedAt timestamp
   passed set<string>
+  exams set<string>
   lastAt timestamp?
 
   index byTeamName(team, name)
@@ -117,6 +120,13 @@ actor Trainee
   command attempted(at timestamp)
     progressed(at: at)
 
+  ## An exam's questions passed: the sitting tells the trainee
+  command passedExam(title string, at timestamp)
+    if title in exams
+      progressed(at: at)
+      return
+    examPassed(title: title, at: at)
+
   @title("Joined {inTeam}")
   event joined(named string, inTeam string, at timestamp)
     name = named
@@ -131,6 +141,11 @@ actor Trainee
   event progressed(at timestamp)
     lastAt = at
 
+  @title("Passed the exam of {title}")
+  event examPassed(title string, at timestamp)
+    exams = exams.with(title)
+    lastAt = at
+
   @title("Enter the trainee's name")
   error nameRequired
   @title("No such trainee")
@@ -143,7 +158,14 @@ actor Trainee
       .where(team == ofTeam?)
       .sort(team, name)
       .page(pageReq)
-      .select(TraineeRow(traineeId: id, name: name, team: team, passedCount: passed.count, lastAt: lastAt))
+      .select(TraineeRow(
+        traineeId: id,
+        name: name,
+        team: team,
+        passedCount: passed.count,
+        examCount: exams.count,
+        lastAt: lastAt,
+      ))
 
   ## A trainee's lessons passed
   @mcp("A trainee's team and the lessons they passed")
@@ -152,7 +174,7 @@ actor Trainee
     if t == none
       noTrainee()
       return
-    return TraineeCard(name: t.name, team: t.team, passed: t.passed, passedCount: t.passed.count)
+    return TraineeCard(name: t.name, team: t.team, passed: t.passed, passedCount: t.passed.count, exams: t.exams)
 
   ## My team and the lessons I passed
   @mcp("The caller's team and the lessons they passed")
@@ -161,7 +183,7 @@ actor Trainee
     if t == none
       noTrainee()
       return
-    return TraineeCard(name: t.name, team: t.team, passed: t.passed, passedCount: t.passed.count)
+    return TraineeCard(name: t.name, team: t.team, passed: t.passed, passedCount: t.passed.count, exams: t.exams)
 
 ## An attempt at a lesson or an exam: the runner records how it went
 aggregate Attempt

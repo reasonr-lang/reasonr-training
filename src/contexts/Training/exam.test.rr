@@ -1,0 +1,128 @@
+# contexts/Training/exam.test.rr
+# A course's exam: the runner publishes the questions the model makes, a
+# trainee answers them in a sitting, the grade passes the exam or not.
+
+let driverExam = Exam.Id("Driver")
+let cara = new Trainee.Id
+let s1 = new Sitting.Id
+
+let questions = [
+  ExamQuestion(
+    text: "A job is offered. Can “Take the ride” be done?",
+    choices: ["No", "Yes"],
+    answer: 1,
+    from: "Dispatch.Job.Accept",
+  ),
+  ExamQuestion(
+    text: "Who may “Take the ride”?",
+    choices: ["Drivers.Driver", "admin", "dispatcher"],
+    answer: 0,
+    from: "Dispatch.Job.Accept",
+  ),
+]
+
+test "A trainee answers the exam's questions well enough and passes the exam"
+  given
+    [cara].Join(traineeName: "Cara Diaz", teamName: "Drivers").as(cara)
+    [driverExam].Publish(items: questions, mark: 50).as(trainer)
+    [s1].Start(examName: driverExam).as(cara)
+    [s1].Answer(number: 1, choice: 2).as(cara)
+    [s1].Answer(number: 2, choice: 2).as(cara)
+  when
+    [s1].Finish().as(cara)
+  then
+    Sitting.Mine(sittingId: s1).as(cara).matches(
+      course: "Driver",
+      answered: 2,
+      total: 2,
+      right: 1,
+      finished: true,
+      passed: true,
+    )
+    Trainee.Mine().as(cara).matches(exams: ["Driver"])
+    Sitting.MySittings().as(cara).contains(sittingId: s1, right: 1, passed: true)
+
+test "Too few right answers do not pass"
+  given
+    [cara].Join(traineeName: "Cara Diaz", teamName: "Drivers").as(cara)
+    [driverExam].Publish(items: questions, mark: 100).as(trainer)
+    [s1].Start(examName: driverExam).as(cara)
+    [s1].Answer(number: 1, choice: 2).as(cara)
+  when
+    [s1].Finish().as(cara)
+  then
+    Sitting.Mine(sittingId: s1).as(cara).matches(right: 1, finished: true, passed: false)
+    Trainee.Mine().as(cara).matches(exams: [])
+
+test "The questions are shown numbered and without their answers"
+  given
+    [driverExam].Publish(items: questions, mark: 80).as(trainer)
+  when
+    Exam.Questions(examId: driverExam).as(trainingAdmin)
+  then
+    matches(
+      course: "Driver",
+      passMark: 80,
+      questions: [
+        QuestionView(number: 1, text: "A job is offered. Can “Take the ride” be done?", choices: ["No", "Yes"]),
+        QuestionView(number: 2, text: "Who may “Take the ride”?", choices: ["Drivers.Driver", "admin", "dispatcher"]),
+      ],
+    )
+    Exam.Exams().as(trainingAdmin).contains(examId: driverExam, questionCount: 2, passMark: 80)
+
+test "An exam has questions and a share to pass from 1 to 100"
+  when
+    [driverExam].Publish(items: [], mark: 50).as(trainer)
+  then
+    error(noQuestions())
+
+test "The share to pass is a percent"
+  when
+    [driverExam].Publish(items: questions, mark: 120).as(trainer)
+  then
+    error(badMark())
+
+test "A finished sitting takes no more answers, and a question is one of the exam's"
+  given
+    [cara].Join(traineeName: "Cara Diaz", teamName: "Drivers").as(cara)
+    [driverExam].Publish(items: questions, mark: 50).as(trainer)
+    [s1].Start(examName: driverExam).as(cara)
+  when
+    [s1].Answer(number: 3, choice: 1).as(cara)
+  then
+    error(noQuestion())
+
+test "An answer after the end is refused"
+  given
+    [cara].Join(traineeName: "Cara Diaz", teamName: "Drivers").as(cara)
+    [driverExam].Publish(items: questions, mark: 50).as(trainer)
+    [s1].Start(examName: driverExam).as(cara)
+    [s1].Finish().as(cara)
+  when
+    [s1].Answer(number: 1, choice: 2).as(cara)
+  then
+    error(alreadyFinished())
+
+test "An exam that is not published cannot be started"
+  given
+    [cara].Join(traineeName: "Cara Diaz", teamName: "Drivers").as(cara)
+  when
+    [s1].Start(examName: driverExam).as(cara)
+  then
+    error(noExam())
+
+test "A sitting keeps the exam's answer key as it starts"
+  given
+    [driverExam].Publish(items: questions, mark: 50).as(trainer)
+  when
+    Exam.Key(examId: driverExam)
+  then
+    matches(answers: [1, 0], passMark: 50)
+
+test "No sitting by that id"
+  given
+    [cara].Join(traineeName: "Cara Diaz", teamName: "Drivers").as(cara)
+  when
+    Sitting.Mine(sittingId: s1).as(cara)
+  then
+    error(noSitting())

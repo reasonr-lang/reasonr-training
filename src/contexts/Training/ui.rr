@@ -8,6 +8,14 @@ screen MyTraining
     team
     passedCount
     passed
+    exams
+  Table(Sitting.MySittings, onOpen: SittingScreen)
+    Columns
+      startedAt
+      course
+      right
+      total
+      passed
   Table(Attempt.MyAttempts)
     Columns
       at
@@ -27,6 +35,7 @@ screen TeamTraining
       name
       team
       passedCount
+      examCount
       lastAt
 
 @title("Trainee")
@@ -36,6 +45,7 @@ screen TraineeTraining(traineeId Trainee.Id)
     team
     passedCount
     passed
+    exams
   Table(Attempt.Attempts)
     Columns
       at
@@ -60,3 +70,38 @@ screen CourseLessonsScreen(courseId Course.Id)
     name
     forRole
     lessons
+
+## The courses' exams
+@title("Exams")
+screen Exams
+  Table(Exam.Exams, onOpen: ExamScreen)
+    Columns
+      course
+      questionCount
+      passMark
+
+## A course's exam: its questions and the share to pass; a trainee starts
+## a sitting of them
+@title("Exam")
+screen ExamScreen(examId Exam.Id)
+  Card(Exam.Questions)
+    course
+    passMark
+    questions
+    Actions
+      Button(Sitting.Start(examName: examId), label: "Start the exam")
+
+## A sitting: the questions answered by their numbers, then finished and
+## graded
+@title("My exam")
+screen SittingScreen(sittingId Sitting.Id)
+  Card(Sitting.Mine)
+    course
+    answered
+    total
+    right
+    finished
+    passed
+    Actions
+      Edit([sittingId].Answer, label: "Answer a question", visible: !finished)
+      Button([sittingId].Finish, label: "Finish the exam", visible: !finished)
