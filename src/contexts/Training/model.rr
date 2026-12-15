@@ -158,7 +158,14 @@ actor Trainee
       .where(team == ofTeam?)
       .sort(team, name)
       .page(pageReq)
-      .select(TraineeRow(traineeId: id, name: name, team: team, passedCount: passed.count, examCount: exams.count, lastAt: lastAt))
+      .select(TraineeRow(
+        traineeId: id,
+        name: name,
+        team: team,
+        passedCount: passed.count,
+        examCount: exams.count,
+        lastAt: lastAt,
+      ))
 
   ## A trainee's lessons passed
   @mcp("A trainee's team and the lessons they passed")

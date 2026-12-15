@@ -218,4 +218,12 @@ aggregate Sitting
       .where(trainee == me)
       .sort(desc(startedAt))
       .page(pageReq)
-      .select(SittingRow(sittingId: id, course: course, total: total, right: right, finished: finished, passed: passed, startedAt: startedAt))
+      .select(SittingRow(
+        sittingId: id,
+        course: course,
+        total: total,
+        right: right,
+        finished: finished,
+        passed: passed,
+        startedAt: startedAt,
+      ))
