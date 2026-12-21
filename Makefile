@@ -12,5 +12,5 @@ check:
 	reasonrd test --driver memory,api --coverage transitions,model src
 
 tools:
-	go install github.com/tycheg/reasonr-compiler/cmd/reasonr@$(COMPILER)
-	go install github.com/tycheg/reasonr-dist/cmd/reasonrd@$(REASONR)
+	go install github.com/reasonr-lang/reasonr-compiler/cmd/reasonr@$(COMPILER)
+	go install github.com/reasonr-lang/reasonr-dist/cmd/reasonrd@$(REASONR)

@@ -1,6 +1,6 @@
 # reasonr-training
 
-A ReasonR module: the training of a product's people ([plan 0045](https://github.com/tycheg/reasonr-compiler/blob/main/docs/plans/0045-adoption.md), stage T1). Bounded context `Training` keeps:
+A ReasonR module: the training of a product's people ([plan 0045](https://github.com/reasonr-lang/reasonr-compiler/blob/main/docs/plans/0045-adoption.md), stage T1). Bounded context `Training` keeps:
 
 | | What it is |
 |---|---|
@@ -19,7 +19,7 @@ An exam has two parts (plan 0045, T2): the course's lessons taken without their 
 ```yaml
 # reasonr.yaml of the product
 requires:
-  github.com/tycheg/reasonr-training: v0.7.5
+  github.com/reasonr-lang/reasonr-training: v0.7.5
 ```
 
 The product's ACL makes its people trainees with their own ids, and its apps show the module's screens:
