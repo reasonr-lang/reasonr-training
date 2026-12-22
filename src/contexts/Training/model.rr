@@ -23,6 +23,7 @@ value TraineeRow
   team string
   passedCount int
   examCount int
+  tourCount int
   lastAt timestamp?
 
 value TraineeCard
@@ -31,6 +32,12 @@ value TraineeCard
   passed set<string>
   passedCount int
   exams set<string>
+  tours set<string>
+
+## The tours of the product's apps a person took and skipped
+value TourMarks
+  done set<string>
+  skipped set<string>
 
 value AttemptRow
   attemptId Attempt.Id
@@ -97,11 +104,26 @@ actor Trainee
   joinedAt timestamp
   passed set<string>
   exams set<string>
+  tours set<string>
+  skippedTours set<string>
   lastAt timestamp?
 
   index byTeamName(team, name)
 
   ## Join the training: a manager adds them, or the lessons' runner at the first lesson
+  ## A tour of the product's apps taken to its end or skipped: the apps
+  ## record it (TourProgress beside the menu), so it does not start again
+  ## on another device and the team's progress shows it
+  @mcp(hidden)
+  command(self) FinishTour(tour string, skipped bool)
+    if tour.trim() == ""
+      noTour()
+      return
+    if skipped
+      tourSkipped(tourName: tour)
+      return
+    tourTaken(tourName: tour, at: now)
+
   @title("Join the training")
   @mcp("Adds a person to the training with their team (their base, their role)")
   command(self, trainingAdmin, trainer) Join(traineeName string, teamName string)
@@ -146,8 +168,20 @@ actor Trainee
     exams = exams.with(title)
     lastAt = at
 
+  @title("Took the tour {tourName}")
+  event tourTaken(tourName string, at timestamp)
+    tours = tours.with(tourName)
+    skippedTours = skippedTours.without(tourName)
+    lastAt = at
+
+  @title("Skipped the tour {tourName}")
+  event tourSkipped(tourName string)
+    skippedTours = skippedTours.with(tourName)
+
   @title("Enter the trainee's name")
   error nameRequired
+  @title("Name the tour")
+  error noTour
   @title("No such trainee")
   error noTrainee
 
@@ -164,6 +198,7 @@ actor Trainee
         team: team,
         passedCount: passed.count,
         examCount: exams.count,
+        tourCount: tours.count,
         lastAt: lastAt,
       ))
 
@@ -174,7 +209,14 @@ actor Trainee
     if t == none
       noTrainee()
       return
-    return TraineeCard(name: t.name, team: t.team, passed: t.passed, passedCount: t.passed.count, exams: t.exams)
+    return TraineeCard(
+      name: t.name,
+      team: t.team,
+      passed: t.passed,
+      passedCount: t.passed.count,
+      exams: t.exams,
+      tours: t.tours,
+    )
 
   ## My team and the lessons I passed
   @mcp("The caller's team and the lessons they passed")
@@ -183,7 +225,22 @@ actor Trainee
     if t == none
       noTrainee()
       return
-    return TraineeCard(name: t.name, team: t.team, passed: t.passed, passedCount: t.passed.count, exams: t.exams)
+    return TraineeCard(
+      name: t.name,
+      team: t.team,
+      passed: t.passed,
+      passedCount: t.passed.count,
+      exams: t.exams,
+      tours: t.tours,
+    )
+
+  ## The tours I took and skipped: the apps' tours start from them
+  @mcp(hidden)
+  query(Trainee) MyTours() TourMarks
+    let t = [me]
+    if t == none
+      return TourMarks(done: [], skipped: [])
+    return TourMarks(done: t.tours, skipped: t.skippedTours)
 
 ## An attempt at a lesson or an exam: the runner records how it went
 aggregate Attempt

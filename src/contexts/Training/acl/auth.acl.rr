@@ -1,0 +1,7 @@
+# contexts/Training/acl/auth.acl.rr
+# A person signed in through the authentication module is a trainee with
+# the same id: the apps' tours record what they took as them, and the
+# lessons' runner records their attempts.
+
+acl Auth
+  actor Trainee = Auth.User

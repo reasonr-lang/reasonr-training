@@ -9,6 +9,7 @@ screen MyTraining
     passedCount
     passed
     exams
+    tours
   Table(Sitting.MySittings, onOpen: SittingScreen)
     Columns
       startedAt
@@ -36,6 +37,7 @@ screen TeamTraining
       team
       passedCount
       examCount
+      tourCount
       lastAt
 
 @title("Trainee")
@@ -46,6 +48,7 @@ screen TraineeTraining(traineeId Trainee.Id)
     passedCount
     passed
     exams
+    tours
   Table(Attempt.Attempts)
     Columns
       at

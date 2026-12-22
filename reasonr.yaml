@@ -2,5 +2,9 @@
 # context Training keeps a product's courses, its trainees and their
 # attempts at the lessons and the exams; a product embeds it and makes its
 # people trainees through an ACL: actor Trainee = Training.Trainee.
-module: github.com/tycheg/reasonr-training
+module: github.com/reasonr-lang/reasonr-training
 src: src
+# A person signed in through the authentication module is a trainee with
+# the same id (contexts/Training/acl/auth.acl.rr).
+requires:
+  github.com/reasonr-lang/reasonr-auth: v0.7.11

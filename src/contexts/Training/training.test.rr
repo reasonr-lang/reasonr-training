@@ -97,3 +97,28 @@ test "An unknown trainee's card is not found"
     Trainee.Card(traineeId: bob).as(trainingAdmin)
   then
     error(noTrainee())
+
+test "The apps' tours keep what a trainee took and skipped: a tour taken after a skip is taken"
+  given
+    [ann].Join(traineeName: "Ann Lee", teamName: "North Lamar").as(ann)
+    [ann].FinishTour(tour: "FirstShift", skipped: true).as(ann)
+    [ann].FinishTour(tour: "WhatsNew", skipped: true).as(ann)
+    [ann].FinishTour(tour: "FirstShift", skipped: false).as(ann)
+  when
+    Trainee.MyTours().as(ann)
+  then
+    matches(done: ["FirstShift"], skipped: ["WhatsNew"])
+    Trainee.Team(ofTeam: "North Lamar").as(trainingAdmin).contains(traineeId: ann, tourCount: 1)
+    Trainee.Card(traineeId: ann).as(trainingAdmin).matches(tours: ["FirstShift"])
+
+test "A person who took no tour has none"
+  when
+    Trainee.MyTours().as(bob)
+  then
+    matches(done: [], skipped: [])
+
+test "A tour has a name"
+  when
+    [ann].FinishTour(tour: " ", skipped: false).as(ann)
+  then
+    error(noTour())
