@@ -19,7 +19,7 @@ An exam has two parts (plan 0045, T2): the course's lessons taken without their 
 ```yaml
 # reasonr.yaml of the product
 requires:
-  github.com/reasonr-lang/reasonr-training: v0.8.0
+  github.com/reasonr-lang/reasonr-training: v0.8.1
 ```
 
 A person signed in through the authentication module ([reasonr-auth](https://github.com/reasonr-lang/reasonr-auth)) is a trainee with the same id (`actor Trainee = Auth.User`, the module's own ACL). The product's apps show the module's screens, and keep their tours' progress here (compiler plan 0059, R4) with `TourProgress` beside the menu: a tour taken or skipped does not start again on another device, and the team's training shows it.
